@@ -15,10 +15,40 @@ window.CALENDAR_EVENTS = {
         // link: "../lore/summer-solstice.html",
         //linkText: "Детальніше про ритуали"
     },
+    "4-3": {
+        title: "Початок Сфрагісу",
+        desc: "Тут Торіл Зібрала першу пачку Сфрагіса.",
+        // link: "../lore/summer-solstice.html",
+        //linkText: "Детальніше про ритуали"
+    },
+    "4-36": {
+        title: "Початок Толосу",
+        desc: "Тут Альт зустрів Анрі.",
+        // link: "../lore/summer-solstice.html",
+        //linkText: "Детальніше про ритуали"
+    },
+    "4-56": {
+        title: "Кросовер",
+        desc: "Кросовер.",
+        // link: "../lore/summer-solstice.html",
+        //linkText: "Детальніше про ритуали"
+    },
     "4-59": {
         title: "День народження Верано",
         desc: "День народження Верано.",
         // link: "../lore/spring-feast.html",
         //linkText: "Детальніше"
+    },
+    "5-46": {
+        title: "Морько в сторону Дворфів",
+        desc: "Тут Сфрагіс дійшов до порту.",
+        // link: "../lore/summer-solstice.html",
+        //linkText: "Детальніше про ритуали"
+    },
+    "5-47": {
+        title: "Морько в сторону Змійок",
+        desc: "Тут я поки планую що Толос дійшов до порту.",
+        // link: "../lore/summer-solstice.html",
+        //linkText: "Детальніше про ритуали"
     }
 };
