@@ -9,6 +9,12 @@ window.CALENDAR_EVENTS = {
         //link: "../lore/solstice.html",
         //linkText: "Читати про свято"
     },
+    "1-58": {
+        title: "День народження Азуліри",
+        desc: "День народження Азуліри.",
+        //link: "../lore/solstice.html",
+        //linkText: "Читати про свято"
+    },
     "2-20": {
         title: "День народження Лісси",
         desc: "День народження Лісси.",
