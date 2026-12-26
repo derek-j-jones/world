@@ -27,6 +27,12 @@ window.CALENDAR_EVENTS = {
         // link: "../lore/spring-feast.html",
         //linkText: "Детальніше"
     },
+    "3-18": {
+        title: "День народження Альта",
+        desc: "День народження Альстромеріаса.",
+        // link: "../lore/spring-feast.html",
+        //linkText: "Детальніше"
+    },
     "4-1": {
         title: "Літнє сонцестояння",
         desc: "Перший день Літа. Найдовший день у році.",
