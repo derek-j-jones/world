@@ -9,6 +9,12 @@ window.CALENDAR_EVENTS = {
         //link: "../lore/solstice.html",
         //linkText: "Читати про свято"
     },
+    "2-20": {
+        title: "День народження Лісси",
+        desc: "День народження Лісси.",
+        // link: "../lore/spring-feast.html",
+        //linkText: "Детальніше"
+    },
     "4-1": {
         title: "Літнє сонцестояння",
         desc: "Перший день Літа. Найдовший день у році.",
