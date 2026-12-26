@@ -21,6 +21,12 @@ window.CALENDAR_EVENTS = {
         // link: "../lore/spring-feast.html",
         //linkText: "Детальніше"
     },
+    "3-11": {
+        title: "День народження Торіл",
+        desc: "День народження Торіл.",
+        // link: "../lore/spring-feast.html",
+        //linkText: "Детальніше"
+    },
     "4-1": {
         title: "Літнє сонцестояння",
         desc: "Перший день Літа. Найдовший день у році.",
