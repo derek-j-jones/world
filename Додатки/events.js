@@ -33,6 +33,12 @@ window.CALENDAR_EVENTS = {
         // link: "../lore/spring-feast.html",
         //linkText: "Детальніше"
     },
+    "3-40": {
+        title: "День народження Міри",
+        desc: "День народження Міри.",
+        // link: "../lore/spring-feast.html",
+        //linkText: "Детальніше"
+    },
     "4-1": {
         title: "Літнє сонцестояння",
         desc: "Перший день Літа. Найдовший день у році.",
@@ -74,5 +80,11 @@ window.CALENDAR_EVENTS = {
         desc: "Тут я поки планую що Толос дійшов до порту.",
         // link: "../lore/summer-solstice.html",
         //linkText: "Детальніше про ритуали"
+    },
+    "6-33": {
+        title: "День народження Сибіла",
+        desc: "День народження Сибіла.",
+        // link: "../lore/spring-feast.html",
+        //linkText: "Детальніше"
     }
 };
