@@ -45,6 +45,57 @@
 
     let activeDragonYear = 1;
 
+    function collectSlotEvents(calendarId, key, ddmmList, h) {
+        const globalEvents = window.GLOBAL_EVENTS || {};
+        const localMap = (window.BY_CALENDAR && window.BY_CALENDAR[calendarId]) || {};
+        const entries = [];
+
+        if (localMap[key]) {
+            entries.push({ source: "local", ddmm: ddmmList[0] || "", ev: localMap[key] });
+        }
+
+        const seenTitles = new Set(entries.map((e) => `${e.ddmm}|${e.ev.title}`));
+        for (const ddmm of ddmmList) {
+            const ev = globalEvents[ddmm];
+            if (!ev) continue;
+            const sig = `${ddmm}|${ev.title}`;
+            if (seenTitles.has(sig)) continue;
+            seenTitles.add(sig);
+            entries.push({ source: "global", ddmm, ev });
+        }
+
+        if (entries.length === 0 && ddmmList.length === 0) {
+            const fallback = h.findEvent(calendarId, key, "");
+            if (fallback) entries.push({ source: "local", ddmm: "", ev: fallback });
+        }
+
+        return entries;
+    }
+
+    function openCombinedModal(h, headerLabel, color, entries) {
+        if (entries.length === 1) {
+            const single = entries[0];
+            const label = single.ddmm ? `${headerLabel} • ${single.ddmm}` : headerLabel;
+            h.openDateModal(label, color, single.ev);
+            return;
+        }
+
+        const combinedBody = entries
+            .map((item) => {
+                const dateTag = item.ddmm ? `<strong>[${item.ddmm}]</strong> ` : "";
+                return `<p>${dateTag}<strong>${item.ev.title}</strong>${item.ev.desc ? `<br>${item.ev.desc}` : ""}</p>`;
+            })
+            .join("<hr style='border:0;border-top:1px solid #383838;margin:10px 0;'>");
+
+        const firstLink = entries.find((e) => e.ev.link)?.ev;
+        h.openDateModal(`${headerLabel} • ${entries.length} події`, color, {
+            title: "Кілька узгоджених подій у цьому дні",
+            desc: combinedBody,
+            link: firstLink?.link,
+            linkText: firstLink?.linkText
+        });
+    }
+
     window.CALENDAR_ORDER.push("dragon");
     window.CALENDAR_MODULES.dragon = {
         id: "dragon",
@@ -64,7 +115,7 @@
                 <div class="seasons-grid" id="dragonLunarGrid"></div>
 
                 <div class="liner" style="margin: 26px 0; color: #ccc; font-size: 0.92em;">
-                    <strong>Правило вставного місяця:</strong> високосні роки визначаються автоматично за 19-річним циклом (роки 3, 6, 8, 11, 14, 17, 19); додатковий місяць зберігає номер попереднього зірочкою та повторює його назву з префіксом <strong>Жун (闰)</strong> — наприклад, <code>2*. Жун Нуань-юе (闰暖月)</code>.
+                    <strong>Правило вставного місяця:</strong> високосні роки визначаються автоматично за 19-річним циклом (роки 3, 6, 8, 11, 14, 17, 19); додатковий місяць зберігає номер попереднього зірочкою та повторює його назву з префіксом <strong>Жун (闰)</strong> — наприклад, <code>2*. Жун Нуань-юе (闰暖月)</code>. Спільні дати з загального календаря зсуваються разом із місячним потоком і не зникають у звичайні роки.
                 </div>
             `;
 
@@ -117,9 +168,10 @@
             function buildDragonYearMapping(year) {
                 const months = buildDragonMonthsList(year);
                 const totalLunarDays = months.reduce((acc, m) => acc + m.days, 0);
-                const springStart = new Date(Date.UTC(2026, 2, 21));
-                const nextSpringStart = new Date(Date.UTC(2027, 2, 21));
-                const solarSpanDays = Math.round((nextSpringStart - springStart) / 86400000);
+                // Дрейф старту між роками циклу (зсув ~ -11 дн. на рік, компенсація у високосні роки)
+                const driftDays = -((year - 1) * 11) % 29;
+                const springStartUtc = Date.UTC(2026, 2, 21 + driftDays);
+                const solarSpanDays = 365;
 
                 const daySlots = [];
                 for (const m of months) {
@@ -129,19 +181,48 @@
                 }
 
                 const dateToDragon = new Map();
-                const slotToDdMm = new Map();
+                const slotToDates = new Map();
 
                 for (let offset = 0; offset < solarSpanDays; offset++) {
-                    const cur = new Date(Date.UTC(2026, 2, 21 + offset));
+                    const cur = new Date(springStartUtc + offset * 86400000);
                     const ddmm = h.formatDdMm(cur);
                     const slotIdx = Math.min(daySlots.length - 1, Math.floor((offset / solarSpanDays) * totalLunarDays));
                     const slot = daySlots[slotIdx];
+
                     dateToDragon.set(ddmm, slot);
-                    if (!slotToDdMm.has(slot.key)) {
-                        slotToDdMm.set(slot.key, ddmm);
-                    }
+                    const list = slotToDates.get(slot.key) || [];
+                    if (!list.includes(ddmm)) list.push(ddmm);
+                    slotToDates.set(slot.key, list);
                 }
-                return { months, dateToDragon, slotToDdMm };
+
+                // Гарантуємо, що кожна опорна дата з GLOBAL_EVENTS залишається доступною як точка збірки
+                const globalEvents = window.GLOBAL_EVENTS || {};
+                for (const ddmm of Object.keys(globalEvents)) {
+                    if (dateToDragon.has(ddmm)) continue;
+                    const [dd, mm] = ddmm.split("-").map(Number);
+                    const targetUtc = Date.UTC(2026, mm - 1, dd);
+                    let bestOffset = 0;
+                    let bestDiff = Infinity;
+                    for (let offset = 0; offset < solarSpanDays; offset++) {
+                        const cur = new Date(springStartUtc + offset * 86400000);
+                        const curDdMm = h.formatDdMm(cur);
+                        const [cDd, cMm] = curDdMm.split("-").map(Number);
+                        const curUtc = Date.UTC(2026, cMm - 1, cDd);
+                        const diff = Math.abs(targetUtc - curUtc);
+                        if (diff < bestDiff) {
+                            bestDiff = diff;
+                            bestOffset = offset;
+                        }
+                    }
+                    const slotIdx = Math.min(daySlots.length - 1, Math.floor((bestOffset / solarSpanDays) * totalLunarDays));
+                    const slot = daySlots[slotIdx];
+                    dateToDragon.set(ddmm, slot);
+                    const list = slotToDates.get(slot.key) || [];
+                    if (!list.includes(ddmm)) list.push(ddmm);
+                    slotToDates.set(slot.key, list);
+                }
+
+                return { months, dateToDragon, slotToDates, springStartUtc };
             }
 
             function renderYear() {
@@ -149,7 +230,8 @@
                 const isYang = activeDragonYear % 2 === 1;
                 const polarity = isYang ? "Ян" : "Інь";
                 const { isLeap, intercalaryMonth } = getDragonLeapInfo(activeDragonYear);
-                const { months, dateToDragon, slotToDdMm } = buildDragonYearMapping(activeDragonYear);
+                const { months, dateToDragon, slotToDates, springStartUtc } = buildDragonYearMapping(activeDragonYear);
+                const anchorLabel = h.formatDdMm(new Date(springStartUtc));
 
                 dragonBanner.innerHTML = `
                     <div class="dragon-stat-card" style="--dragon-accent:${patron.color}">
@@ -165,7 +247,7 @@
                     <div class="dragon-stat-card" style="--dragon-accent:${patron.color}">
                         <small>Місячний рік</small>
                         <strong>${isLeap ? `13 місяців (додатковий після ${intercalaryMonth})` : "12 місяців"}</strong>
-                        <div style="font-size:0.82em;color:#aaa;margin-top:4px;">Початок: весняне рівнодення (21.03)</div>
+                        <div style="font-size:0.82em;color:#aaa;margin-top:4px;">Опорний старт: ${anchorLabel}</div>
                     </div>
                 `;
 
@@ -211,17 +293,19 @@
                         cell.className = "day-cell";
                         cell.textContent = d;
 
-                        const ddmm = slotToDdMm.get(key) || "";
-                        const ev = h.findEvent("dragon", key, ddmm);
-                        if (ev) {
+                        const ddmmList = slotToDates.get(key) || [];
+                        const entries = collectSlotEvents("dragon", key, ddmmList, h);
+
+                        if (entries.length > 0) {
                             cell.classList.add("has-event");
                             cell.style.setProperty("--accent", month.color);
                             cell.style.setProperty("--event-bg", h.hexToRgba(month.color, 0.25));
-                            cell.title = ev.title;
-                            cell.onclick = () => h.openDateModal(
+                            cell.title = entries.map((e) => (e.ddmm ? `${e.ev.title} (${e.ddmm})` : e.ev.title)).join(" • ");
+                            cell.onclick = () => openCombinedModal(
+                                h,
                                 `Рік ${activeDragonYear} (${patron.name}, ${polarity}) • ${month.title}, день ${d}`,
                                 month.color,
-                                ev
+                                entries
                             );
                         }
                         grid.appendChild(cell);
@@ -232,11 +316,17 @@
 
                 h.renderRealCalendar({
                     title: "Приклад відповідності реальному календарю (Драконітський)",
-                    desc: "Наведіть курсор на дату, щоб побачити відповідний місяць і день драконітського календаря (початок року — 21 березня).",
+                    desc: `Опорний старт ${anchorLabel}. Спільні події зберігаються в усіх роках і можуть сходитися в одному слоті у високосні періоди.`,
                     getDayInfo(cur, ddmm) {
                         const slot = dateToDragon.get(ddmm);
                         if (!slot) return null;
-                        return { color: slot.month.color, tooltip: `${ddmm} → ${slot.month.title}, день ${slot.day}` };
+                        const globalEv = window.GLOBAL_EVENTS && window.GLOBAL_EVENTS[ddmm];
+                        return {
+                            color: slot.month.color,
+                            tooltip: globalEv
+                                ? `${ddmm} [спільна: ${globalEv.title}] → ${slot.month.title}, день ${slot.day}`
+                                : `${ddmm} → ${slot.month.title}, день ${slot.day}`
+                        };
                     }
                 });
             }
