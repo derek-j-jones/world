@@ -566,3 +566,59 @@
     background: #7BADE2;
     color: #1A1A1A;
 }
+
+/* Квіхани: 24 сонячні терміни */
+.kvihan-terms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(280px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+}
+
+.kvihan-term-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-top: 3px solid var(--t-color, #2ECC71);
+    border-radius: 10px;
+    padding: 14px 16px;
+}
+
+.kvihan-term-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.kvihan-term-head h4 {
+    margin: 0;
+    color: var(--t-color, #2ECC71);
+    font-size: 1em;
+}
+
+.kvihan-term-head span {
+    font-size: 0.78em;
+    color: #aaa;
+}
+
+.kvihan-term-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.kvihan-term-chip {
+    background: #1b1b1b;
+    border: 1px solid #353535;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.8em;
+    color: #e2e2e2;
+}
+
+@media (max-width: 820px) {
+    .kvihan-terms-grid {
+        grid-template-columns: 1fr;
+    }
+}
