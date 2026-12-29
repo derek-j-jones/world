@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Календарі народів</title>
+    <link rel="icon" href="../../img/logo.png">
+    <link rel="stylesheet" type="text/css" href="../../css/main.css">
+    <link rel="stylesheet" type="text/css" href="../../css/calendar.css">
+</head>
+
+<body>
+    <div class="headerPlaceholder"></div>
+
+    <div class="content">
+        <h1 id="calendarTitle">Календарі народів</h1>
+        <p id="calendarSubtitle" style="text-align: center; color: #aaa; margin-top: -10px;"></p>
+
+        <div class="calendar-switcher" id="calendarSwitcher" role="tablist"></div>
+
+        <!-- Сюди модулі вставляють свою розмітку -->
+        <div id="calendarMount"></div>
+
+        <!-- Спільний блок відповідності реальному календарю (приховується, якщо модуль не надає даних) -->
+        <div class="real-cal-section" id="realCalSection" style="display: none;">
+            <h2 id="realCalTitle">Приклад відповідності реальному календарю</h2>
+            <p id="realCalDesc" style="text-align: center; color: #aaa; font-size: 0.9em;"></p>
+            <div class="real-cal-grid" id="realCalendar"></div>
+        </div>
+    </div>
+
+    <!-- Спільне модальне вікно для подій -->
+    <div id="eventModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeModal">&times;</span>
+            <h3 id="modalTitle">Дата</h3>
+            <p id="modalSeason" style="font-size: 0.85em; color: #aaa; margin-top: -10px;"></p>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <!-- Спільні дані подій -->
+    <script src="events.js"></script>
+
+    <!-- Ініціалізація реєстру модулів -->
+    <script>
+        window.CALENDAR_MODULES = window.CALENDAR_MODULES || {};
+        window.CALENDAR_ORDER = window.CALENDAR_ORDER || [];
+    </script>
+
+    <!-- Модулі календарів (щоб додати новий — просто підключи ще один <script>) -->
+    <script src="elf.js"></script>
+    <script src="dragon.js"></script>
+    <script src="goblin.js"></script>
+
+    <!-- Ядро перемикача -->
+    <script>
+        (function () {
+            const GLOBAL_EVENTS = window.GLOBAL_EVENTS || {};
+            const BY_CALENDAR = window.BY_CALENDAR || {};
+            if (window.CALENDAR_EVENTS && !BY_CALENDAR.elf) {
+                BY_CALENDAR.elf = window.CALENDAR_EVENTS;
+            }
+
+            const switcherEl = document.getElementById("calendarSwitcher");
+            const mountEl = document.getElementById("calendarMount");
+            const titleEl = document.getElementById("calendarTitle");
+            const subtitleEl = document.getElementById("calendarSubtitle");
+
+            const realCalSection = document.getElementById("realCalSection");
+            const realCalTitle = document.getElementById("realCalTitle");
+            const realCalDesc = document.getElementById("realCalDesc");
+            const realCalendarEl = document.getElementById("realCalendar");
+
+            const modal = document.getElementById("eventModal");
+            const closeModal = document.getElementById("closeModal");
+            const modalTitle = document.getElementById("modalTitle");
+            const modalSeason = document.getElementById("modalSeason");
+            const modalBody = document.getElementById("modalBody");
+
+            closeModal.onclick = () => (modal.style.display = "none");
+            window.onclick = (e) => {
+                if (e.target === modal) modal.style.display = "none";
+            };
+
+            const helpers = {
+                hexToRgba(hex, alpha) {
+                    const clean = hex.replace("#", "");
+                    const r = parseInt(clean.slice(0, 2), 16);
+                    const g = parseInt(clean.slice(2, 4), 16);
+                    const b = parseInt(clean.slice(4, 6), 16);
+                    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                },
+                formatDdMm(date) {
+                    const dd = String(date.getDate()).padStart(2, "0");
+                    const mm = String(date.getMonth() + 1).padStart(2, "0");
+                    return `${dd}-${mm}`;
+                },
+                daysBetweenUtc(a, b) {
+                    const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+                    const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+                    return Math.round((utcB - utcA) / 86400000);
+                },
+                findEvent(calendarId, localKey, ddmm) {
+                    const localMap = BY_CALENDAR[calendarId] || {};
+                    if (localMap[localKey]) return localMap[localKey];
+                    if (ddmm && GLOBAL_EVENTS[ddmm]) return GLOBAL_EVENTS[ddmm];
+                    return null;
+                },
+                openDateModal(label, color, eventData) {
+                    modalSeason.textContent = label;
+                    modalSeason.style.color = color;
+                    modalTitle.textContent = eventData.title;
+                    let html = `<p>${eventData.desc || ""}</p>`;
+                    if (eventData.link) {
+                        html += `<a href="${eventData.link}" class="modal-link-btn">${eventData.linkText || "Перейти"}</a>`;
+                    }
+                    modalBody.innerHTML = html;
+                    modal.style.display = "block";
+                },
+                hideRealCalendar() {
+                    realCalSection.style.display = "none";
+                },
+                renderRealCalendar({ title, desc, year = 2026, getDayInfo }) {
+                    const monthNames = [
+                        "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень",
+                        "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень"
+                    ];
+                    realCalSection.style.display = "block";
+                    realCalTitle.textContent = title;
+                    realCalDesc.textContent = desc;
+                    realCalendarEl.innerHTML = "";
+
+                    for (let m = 0; m < 12; m++) {
+                        const box = document.createElement("div");
+                        box.className = "greg-month";
+                        box.innerHTML = `<h4>${monthNames[m]}</h4>`;
+
+                        const grid = document.createElement("div");
+                        grid.className = "greg-days";
+                        const firstDay = new Date(year, m, 1);
+                        const startOffset = (firstDay.getDay() + 6) % 7;
+                        const daysInMonth = new Date(year, m + 1, 0).getDate();
+
+                        for (let e = 0; e < startOffset; e++) {
+                            const empty = document.createElement("div");
+                            empty.className = "greg-day empty";
+                            grid.appendChild(empty);
+                        }
+
+                        for (let d = 1; d <= daysInMonth; d++) {
+                            const cur = new Date(year, m, d);
+                            const ddmm = helpers.formatDdMm(cur);
+                            const cell = document.createElement("div");
+                            cell.className = "greg-day";
+                            cell.textContent = d;
+
+                            const info = getDayInfo(cur, ddmm);
+                            if (info) {
+                                cell.style.background = info.color;
+                                cell.title = info.tooltip;
+                            }
+                            grid.appendChild(cell);
+                        }
+
+                        box.appendChild(grid);
+                        realCalendarEl.appendChild(box);
+                    }
+                }
+            };
+
+            const moduleIds = window.CALENDAR_ORDER.length
+                ? window.CALENDAR_ORDER
+                : Object.keys(window.CALENDAR_MODULES);
+
+            let activeId = moduleIds[0];
+
+            function renderSwitcher() {
+                switcherEl.innerHTML = "";
+                moduleIds.forEach((id) => {
+                    const mod = window.CALENDAR_MODULES[id];
+                    if (!mod) return;
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "switch-btn" + (id === activeId ? " active" : "");
+                    btn.textContent = mod.label;
+                    btn.onclick = () => switchCalendar(id);
+                    switcherEl.appendChild(btn);
+                });
+            }
+
+            function switchCalendar(id) {
+                const mod = window.CALENDAR_MODULES[id];
+                if (!mod) return;
+                activeId = id;
+                document.title = mod.title;
+                titleEl.textContent = mod.title;
+                subtitleEl.textContent = mod.subtitle || "";
+                renderSwitcher();
+
+                mountEl.innerHTML = "";
+                helpers.hideRealCalendar();
+                mod.render(mountEl, helpers);
+            }
+
+            if (activeId) {
+                switchCalendar(activeId);
+            }
+        })();
+    </script>
+
+    <div class="footerPlaceholder"></div>
+    <script src="../../js/main.js"></script>
+</body>
+
+</html>
